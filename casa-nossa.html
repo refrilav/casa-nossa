@@ -629,40 +629,42 @@ function excluirCF(id){
   confirma('Excluir conta fixa?',`"${c.descricao}" deixa de aparecer nos próximos meses. Os pagamentos já feitos continuam no histórico.`,async()=>{await del('contas_fixas',id);D.cf=D.cf.filter(x=>x.id!==id);D.mov.forEach(m=>{if(m.conta_fixa_id===id)m.conta_fixa_id=null});render()});
 }
 
-let PC_ABERTO={};
+let PC_ABERTO={},PC_TODOS=false;
 function togPC(id){PC_ABERTO[id]=!PC_ABERTO[id];render()}
+function stParcela(m,d){const dd=diasAte(d);return m?`<span class="badge bg">Paga em ${dBR(m.data)}</span>`:dd<0?'<span class="badge br">Vencida</span>':dd<=5?'<span class="badge ba">Vence logo</span>':'<span class="badge bgr">Em aberto</span>'}
+function btParcela(p,i,m,d){return m?`<button class="pbtn on" onclick="desfazPag('${m.id}')" title="Voltar para em aberto">✓ Paga · desfazer</button>`:`<button class="pbtn pay" onclick="pagar('pc','${p.id}',${i},'${ymOf(d)}')">Pagar</button>`}
 function listaParcelas(p){
   let h='';
   for(let i=1;i<=p.n_parcelas;i++){
-    const d=parcelaData(p,i),m=D.mov.find(x=>x.parcelamento_id===p.id&&x.parcela_num===i),dd=diasAte(d);
-    const st=m?`<span class="badge bg">Paga ${dBR(m.data)}</span>`:dd<0?'<span class="badge br">Vencida</span>':dd<=5?'<span class="badge ba">Vence logo</span>':'<span class="badge bgr">Em aberto</span>';
-    const bt=m?`<button class="pbtn on" onclick="desfazPag('${m.id}')">✓</button>`:`<button class="pbtn pay" onclick="pagar('pc','${p.id}',${i},'${ymOf(d)}')">Pagar</button>`;
-    h+=`<div class="item" style="padding:8px 0"><div class="im"><div class="in" style="font-weight:400">${i}/${p.n_parcelas} · ${dBR(d)}/${d.slice(2,4)}</div><div class="is">${st}</div></div><div class="iv">${R(m?m.valor:p.valor_parcela)}</div>${bt}</div>`;
+    const d=parcelaData(p,i),m=D.mov.find(x=>x.parcelamento_id===p.id&&x.parcela_num===i),cur=ymOf(d)===NAV.mes;
+    h+=`<div class="item" style="padding:8px 0;${cur?'font-weight:500':''}"><div class="im"><div class="in" style="font-weight:${cur?500:400}">${i}/${p.n_parcelas} · ${dBR(d)}/${d.slice(2,4)}${cur?' <span class="badge bp">este mês</span>':''}</div><div class="is">${stParcela(m,d)}</div></div><div class="iv">${R(m?m.valor:p.valor_parcela)}</div>${btParcela(p,i,m,d)}</div>`;
   }
-  return `<div style="width:100%;margin-top:8px;padding:4px 12px;background:var(--surface2);border-radius:10px">${h}</div>`;
+  return `<div style="width:100%;margin-top:8px;padding:4px 12px;background:var(--surface2);border-radius:10px">${h}
+    <button class="link" style="color:var(--c5);font-size:13px;margin:8px 0 6px" onclick="excluirPC('${p.id}')"><i class="ti ti-trash"></i> Excluir parcelamento inteiro</button></div>`;
 }
 function fParc(){
-  const e=NAV.esc,lst=D.pc.filter(p=>p.escopo===e);
-  const ativos=[],quitados=[];
-  lst.forEach(p=>{const pagas=D.mov.filter(m=>m.parcelamento_id===p.id).length;(pagas>=p.n_parcelas?quitados:ativos).push({p,pagas})});
-  const card=({p,pagas})=>{
-    let prox=0;for(let i=1;i<=p.n_parcelas;i++){if(!D.mov.find(m=>m.parcelamento_id===p.id&&m.parcela_num===i)){prox=i;break}}
-    const pd=prox?parcelaData(p,prox):null,late=pd&&diasAte(pd)<0;
+  const e=NAV.esc,ym=NAV.mes,lst=D.pc.filter(p=>p.escopo===e);
+  const doMes=contasDoMes(e,ym).filter(x=>x.k==='pc');
+  const linhaMes=x=>{const p=D.pc.find(y=>y.id===x.id);const m=x.pago;
+    return `<div class="item" style="flex-wrap:wrap"><div class="im" style="cursor:pointer" onclick="togPC('${p.id}')"><div class="in">${esc(p.descricao)} <span style="color:var(--text3);font-weight:400">${x.i}/${p.n_parcelas}</span> <i class="ti ti-chevron-${PC_ABERTO[p.id]?'up':'down'}" style="font-size:14px;color:var(--text3)"></i></div>
+      <div class="is">${esc(p.categoria||'')} · vence ${dBR(x.venc)} · ${stParcela(m,x.venc)}</div></div>
+      <div class="iv">${R(m?m.valor:x.valor)}</div>${btParcela(p,x.i,m,x.venc)}${PC_ABERTO[p.id]?listaParcelas(p):''}</div>`};
+  const resumoPC=p=>{const pagas=D.mov.filter(m=>m.parcelamento_id===p.id).length;
     return `<div class="item" style="flex-wrap:wrap"><div class="im" style="cursor:pointer" onclick="togPC('${p.id}')"><div class="in">${esc(p.descricao)} <i class="ti ti-chevron-${PC_ABERTO[p.id]?'up':'down'}" style="font-size:14px;color:var(--text3)"></i></div>
-      <div class="is">${esc(p.categoria||'')} · ${p.n_parcelas}x de ${R(p.valor_parcela)} · total ${R(p.valor_parcela*p.n_parcelas)}</div>
-      <div class="is">${prox?`Próxima: ${prox}/${p.n_parcelas} em ${dBR(pd)}/${pd.slice(2,4)} ${late?'<span class="badge br">Vencida</span>':''} · Falta ${R(p.valor_parcela*(p.n_parcelas-pagas))}`:'<span class="badge bg">Quitado</span>'}</div>
-      <div class="prog"><div class="pf ${late?'r':''}" style="width:${pagas/p.n_parcelas*100}%"></div></div></div>
-      ${prox?`<button class="pbtn pay" onclick="pagar('pc','${p.id}',${prox},'${ymOf(pd)}')">Pagar ${prox}/${p.n_parcelas}</button>`:''}
-      <button class="delbtn" onclick="excluirPC('${p.id}')"><i class="ti ti-trash"></i></button>${PC_ABERTO[p.id]?listaParcelas(p):''}</div>`};
-  const dflt=NAV.mes===ymOf(hoje())?hoje():NAV.mes+'-10';
-  return `<div class="card"><div class="card-title"><i class="ti ti-plus"></i>Nova compra parcelada</div>
+      <div class="is">${esc(p.categoria||'')} · ${p.n_parcelas}x de ${R(p.valor_parcela)} · ${pagas}/${p.n_parcelas} pagas${pagas>=p.n_parcelas?' · <span class="badge bg">Quitado</span>':` · falta ${R(p.valor_parcela*(p.n_parcelas-pagas))}`}</div>
+      <div class="prog"><div class="pf" style="width:${pagas/p.n_parcelas*100}%"></div></div></div>${PC_ABERTO[p.id]?listaParcelas(p):''}</div>`};
+  const dflt=ym===ymOf(hoje())?hoje():ym+'-10';
+  return `<div class="card"><div class="card-title"><i class="ti ti-calendar-due"></i>Parcelas de ${MESES[Number(ym.slice(5))-1]}<span class="right">${R(sum(doMes,x=>x.pago?x.pago.valor:x.valor))}</span></div>
+    ${doMes.length?doMes.map(linhaMes).join(''):`<div class="empty" style="padding:16px"><p>Nenhuma parcela vence neste mês</p></div>`}
+    <div class="is" style="margin-top:8px;text-align:center">Toque no nome para ver todas as parcelas daquele parcelamento</div></div>
+    <div class="card"><div class="card-title" style="cursor:pointer;margin:0" onclick="PC_TODOS=!PC_TODOS;render()"><i class="ti ti-list"></i>Todos os parcelamentos (${lst.length})<span class="right"><i class="ti ti-chevron-${PC_TODOS?'up':'down'}"></i></span></div>
+    ${PC_TODOS?`<div style="margin-top:10px">${lst.length?lst.map(resumoPC).join(''):'<div class="empty" style="padding:12px"><p>Nenhum parcelamento cadastrado</p></div>'}</div>`:''}</div>
+    <div class="card"><div class="card-title"><i class="ti ti-plus"></i>Nova compra parcelada</div>
     <div class="field"><label>Descrição</label><input id="p-desc" placeholder="Ex.: geladeira, compressor…"></div>
     <div class="r2"><div class="field"><label>Valor total (R$)</label><input id="p-tot" inputmode="decimal" placeholder="0,00" oninput="prevParc()"></div><div class="field"><label>Nº de parcelas</label><input id="p-n" type="number" min="1" placeholder="10" oninput="prevParc()"></div></div>
     <div class="r2"><div class="field"><label>1ª parcela vence em</label><input id="p-data" type="date" value="${dflt}"></div><div class="field"><label>Categoria</label>${catSelect('p-cat',e)}</div></div>
     <div id="p-prev" class="is" style="margin:-2px 0 8px;color:var(--c3);font-weight:500"></div>
-    <button class="btn-go" style="background:var(--c3)" onclick="addPC()">Cadastrar parcelamento</button></div>
-    <div class="is" style="margin:0 16px 8px;text-align:center">Toque num parcelamento para ver todas as parcelas</div><div class="card"><div class="card-title"><i class="ti ti-credit-card"></i>Em andamento<span class="right">${ativos.length}</span></div>${ativos.length?ativos.map(card).join(''):`<div class="empty"><i class="ti ti-credit-card-off"></i><p>Nenhum parcelamento em aberto</p></div>`}</div>
-    ${quitados.length?`<div class="card"><div class="card-title"><i class="ti ti-circle-check"></i>Quitados</div>${quitados.map(card).join('')}</div>`:''}`;
+    <button class="btn-go" style="background:var(--c3)" onclick="addPC()">Cadastrar parcelamento</button></div>`;
 }
 function prevParc(){const t=num($('p-tot').value),n=parseInt($('p-n').value);$('p-prev').textContent=t&&n>0?`${n}x de ${R(Math.round(t/n*100)/100)}`:''}
 async function addPC(){
@@ -672,7 +674,7 @@ async function addPC(){
 }
 function excluirPC(id){
   const p=D.pc.find(x=>x.id===id);
-  confirma('Excluir parcelamento?',`"${p.descricao}" some das contas a pagar. Parcelas já pagas continuam no histórico.`,async()=>{await del('parcelamentos',id);D.pc=D.pc.filter(x=>x.id!==id);D.mov.forEach(m=>{if(m.parcelamento_id===id)m.parcelamento_id=null});render()});
+  confirma('Excluir o parcelamento inteiro?',`"${p.descricao}" e todas as parcelas futuras somem das contas a pagar. As já pagas ficam no histórico como lançamentos soltos. Para só voltar uma parcela para em aberto, use "desfazer" na parcela.`,async()=>{await del('parcelamentos',id);D.pc=D.pc.filter(x=>x.id!==id);D.mov.forEach(m=>{if(m.parcelamento_id===id)m.parcelamento_id=null});render()});
 }
 
 function fHist(){
@@ -707,7 +709,7 @@ function pagar(k,id,i,ym){
 }
 function desfazPag(movId){
   const m=D.mov.find(x=>x.id===movId);
-  confirma('Desfazer pagamento?',`${m.descricao} · ${R(m.valor)} pago em ${dBR(m.data)} volta a ficar em aberto.`,async()=>{await del('movimentacoes',movId);D.mov=D.mov.filter(x=>x.id!==movId);render()},'Desfazer');
+  confirma('Desfazer pagamento?',`${m.descricao} · ${R(m.valor)} pago em ${dBR(m.data)} volta a ficar em aberto. O parcelamento continua cadastrado.`,async()=>{await del('movimentacoes',movId);D.mov=D.mov.filter(x=>x.id!==movId);render()},'Desfazer');
 }
 
 /* ============ COMPRAS ============ */
