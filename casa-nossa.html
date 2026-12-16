@@ -168,6 +168,12 @@ button,input,select,textarea{font-family:'DM Sans',sans-serif}
 .hcard .v{font-size:17px;font-weight:500}
 .hcard .prog{grid-column:1/3;background:rgba(255,255,255,.55)}
 .screen-pad{height:80px}
+.tot{margin:20px 20px 0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px;align-items:end}
+.tot .l{font-size:12px;color:var(--text2)}
+.tot .v{font-size:16px;font-weight:500;margin-top:2px;white-space:nowrap}
+.tot .main .v{font-family:'Lora',serif;font-size:22px;font-weight:600}
+.tot .prog{grid-column:1/4;margin-top:2px}
+@media(max-width:380px){.tot{grid-template-columns:1fr 1fr}.tot .main{grid-column:1/3}.tot .prog{grid-column:1/3}}
 .hero{display:flex;gap:16px;align-items:center}
 .hero svg{flex-shrink:0}
 .hero .lb{font-size:12px;color:var(--text2)}
@@ -372,7 +378,15 @@ function vHome(){
   const linha=r=>`<div class="hcard"><div><div class="l">Previsto em ${MESES[Number(ym.slice(5))-1]}</div><div class="v">${R(r.prev)}</div></div><div><div class="l">Em aberto</div><div class="v">${R(r.ab)}</div></div>
     <div class="prog"><div class="pf ${r.real>r.prev?'r':''}" style="width:${r.prev?Math.min(100,r.real/r.prev*100):0}%;background:currentColor"></div></div>
     <div class="l" style="grid-column:1/3">${r.prev?Math.round(r.real/r.prev*100):0}% pago${r.atr?` · <span class="badge br">${r.atr} vencida${r.atr>1?'s':''} · ${R(r.atrV)}</span>`:''}</div></div>`;
-  return `<div class="home two">
+  const ant=e=>sum(atrasadas(e,ym),x=>x.valor),P=rc.prev+rr.prev,A=rc.ab+rr.ab+ant('casa')+ant('refrilav'),V=rc.atrV+rr.atrV,N=rc.atr+rr.atr,pg=rc.real+rr.real;
+  const topo=`<div class="tot">
+    <div class="main"><div class="l">Despesas de ${MESES[Number(ym.slice(5))-1]}</div><div class="v">${R(P)}</div></div>
+    <div><div class="l">Em aberto</div><div class="v" style="color:var(--c4)">${R(A)}</div></div>
+    <div><div class="l">Em atraso${N?` (${N})`:''}</div><div class="v" style="color:${V?'var(--c5)':'var(--text3)'}">${R(V)}</div></div>
+    <div class="prog"><div class="pf" style="width:${P?Math.min(100,pg/P*100):0}%;background:var(--c2)"></div></div>
+    <div class="l" style="grid-column:1/-1;margin-top:-4px">${P?Math.round(pg/P*100):0}% pago · ${R(pg)}</div>
+  </div>`;
+  return topo+`<div class="home two" style="padding-top:12px">
     <button class="tree-btn big btn-green" onclick="ir('casa')">
       <div class="iw"><i class="ti ti-home-heart"></i></div><div class="bl">Casa</div>
       <i class="ti ti-chevron-right arr"></i>
