@@ -476,21 +476,28 @@ function gastoRapido(){
   QG={esc:NAV.tela==='fin'?NAV.esc:'casa',cat:null,val:'',desc:'',data:hoje()};rQG();
   setTimeout(()=>{const i=$('qg-val');i&&i.focus()},50);
 }
-function rQG(){
-  const ym=ymOf(QG.data),o=orcDoMes(QG.esc,ym,true);
+function dataValida(d){return /^\d{4}-\d{2}-\d{2}$/.test(d||'')&&d>='2000-01-01'&&d<='2099-12-31'}
+function qgChips(){
+  const ym=ymOf(dataValida(QG.data)?QG.data:hoje()),o=orcDoMes(QG.esc,ym,true);
   if(QG.cat&&!o.find(x=>x.cat===QG.cat))QG.cat=null;
+  return o.map(x=>`<button class="chip ${QG.cat===x.cat?'on':''}" onclick="qgSet('cat','${esc(x.cat).replace(/'/g,"\\'")}')">${esc(x.cat)}${x.meta?`<small>${x.meta-x.real>=0?'restam '+R(x.meta-x.real):'estourou '+R(x.real-x.meta)}</small>`:''}</button>`).join('');
+}
+function qgData(v){QG.data=v;if(dataValida(v)){const c=$('qg-chips');if(c)c.innerHTML=qgChips()}}
+function rQG(){
   abreModal(`<div class="modal-title">Novo gasto</div>
     <div class="seg"><button class="${QG.esc==='casa'?'on in':''}" onclick="qgSet('esc','casa')">Casa</button><button class="${QG.esc==='refrilav'?'on in':''}" style="${QG.esc==='refrilav'?'background:var(--c1bg);color:var(--c1);border-color:var(--c1)':''}" onclick="qgSet('esc','refrilav')">Refrilav</button></div>
     <div class="field"><input id="qg-val" class="bigval" inputmode="decimal" placeholder="R$ 0,00" value="${esc(QG.val)}" oninput="QG.val=this.value"></div>
     <div class="field"><label>Categoria</label></div>
-    <div class="chips">${o.map(x=>`<button class="chip ${QG.cat===x.cat?'on':''}" onclick="qgSet('cat','${esc(x.cat).replace(/'/g,"\\'")}')">${esc(x.cat)}${x.meta?`<small>${x.meta-x.real>=0?'restam '+R(x.meta-x.real):'estourou '+R(x.real-x.meta)}</small>`:''}</button>`).join('')}</div>
-    <div class="r2"><div class="field"><label>Descrição (opcional)</label><input id="qg-desc" value="${esc(QG.desc)}" oninput="QG.desc=this.value" placeholder="Ex.: Super Rissul"></div><div class="field"><label>Data</label><input id="qg-data" type="date" value="${QG.data}" onchange="QG.data=this.value;rQG()"></div></div>
+    <div class="chips" id="qg-chips">${qgChips()}</div>
+    <div class="r2"><div class="field"><label>Descrição (opcional)</label><input id="qg-desc" value="${esc(QG.desc)}" oninput="QG.desc=this.value" placeholder="Ex.: Super Rissul"></div><div class="field"><label>Data</label><input id="qg-data" type="date" value="${QG.data}" oninput="qgData(this.value)" onchange="qgData(this.value)"></div></div>
     <div class="modal-btns"><button onclick="fechaModal()">Cancelar</button><button class="ok" id="qg-ok" onclick="salvaQG()">Lançar</button></div>`);
 }
-function qgSet(k,v){QG[k]=v;if(k==='esc')QG.cat=null;rQG()}
+function qgSet(k,v){
+  if(k==='cat'){QG.cat=v;const c=$('qg-chips');if(c)c.innerHTML=qgChips();return}
+  QG[k]=v;QG.cat=null;rQG()}
 async function salvaQG(){
   const v=num(QG.val);
-  if(!v)return toast('Informe o valor');if(!QG.cat)return toast('Escolha a categoria');if(!QG.data)return toast('Informe a data');
+  if(!v)return toast('Informe o valor');if(!QG.cat)return toast('Escolha a categoria');if(!dataValida(QG.data))return toast('Confira a data');
   $('qg-ok').disabled=true;
   try{
     D.mov.push(await ins('movimentacoes',{escopo:QG.esc,tipo:'saida',descricao:QG.desc.trim()||QG.cat,valor:v,categoria:QG.cat,data:QG.data}));
