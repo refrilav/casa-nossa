@@ -460,13 +460,6 @@ function fGeral(){
       <div style="display:flex;gap:16px;flex-wrap:wrap"><div><div class="lb">Pago</div><div style="font-weight:500;color:var(--c2)">${R(t.real)}</div></div><div><div class="lb">Em aberto</div><div style="font-weight:500;color:var(--c4)">${R(t.ab)}</div></div></div>
       <div class="lb">${ref?'':`Sobra prevista <b style="font-weight:500;color:${ent-t.prev<0?'var(--c5)':'var(--text)'}">${R(ent-t.prev)}</b>`}${ref&&compTxt?compTxt.slice(3):compTxt}</div>
     </div></div></div>`;
-  const fx=cm.filter(x=>x.k==='cf'),pc=cm.filter(x=>x.k==='pc');
-  const bloco=(ic,tit,v,feito,tot,sub,cor,tab)=>`<div class="b" onclick="NAV.ftab='${tab}';render()"><div class="t"><i class="ti ${ic}"></i>${tit}</div><div class="v">${R(v)}</div><div class="prog" style="margin:0"><div class="pf" style="width:${tot?Math.min(100,feito/tot*100):0}%;background:${cor}"></div></div><div class="s">${sub}</div></div>`;
-  const tri=`<div class="tri">
-    ${bloco('ti-repeat','Fixas',sum(fx,x=>x.pago?x.pago.valor:x.valor),fx.filter(x=>x.pago).length,fx.length,`${fx.filter(x=>x.pago).length} de ${fx.length} pagas`,'var(--c1)','fixas')}
-    ${bloco('ti-credit-card','Parcelas',sum(pc,x=>x.pago?x.pago.valor:x.valor),pc.filter(x=>x.pago).length,pc.length,`${pc.filter(x=>x.pago).length} de ${pc.length} pagas`,'var(--c3)','parc')}
-    ${bloco('ti-target-arrow','Orçamento',t.prev-t.fixPrev,t.gasto,t.meta,`${R(t.gasto)} gastos`,t.gasto>t.meta?'var(--c5)':'var(--c2)','orc')}
-  </div>`;
   // pendências: vencidas + próximos 7 dias (mês atual) ou pendentes do mês (outros meses)
   let pend=atual?atrasadas(e,ym).concat(cm.filter(x=>!x.pago&&diasAte(x.venc)<=7)):cm.filter(x=>!x.pago);
   pend.sort((a,b)=>a.venc.localeCompare(b.venc));
@@ -481,7 +474,7 @@ function fGeral(){
       return `<span onclick="editaMeta('${e}','${q}')" style="cursor:pointer">${esc(x.cat)}</span><div class="bar" onclick="editaMeta('${e}','${q}')"><div style="width:${x.meta?Math.min(100,x.real/x.meta*100):100}%;background:${cor}"></div></div><span style="text-align:right;white-space:nowrap;color:${x.meta&&x.real>x.meta?'var(--c5)':'var(--text2)'}">${Math.round(x.real)}${x.meta?'/'+Math.round(x.meta):''}</span>`}).join('')}</div>`
       :`<div class="empty" style="padding:14px"><p>Defina as metas na aba Orçamento</p></div>`}
     <button class="pbtn" style="margin-top:12px;width:100%" onclick="NAV.ftab='orc';render()">Ver orçamento completo</button></div>`;
-  return hero+tri+cardPend+cardCat;
+  return hero+cardPend+cardCat;
 }
 
 function fOrc(){
