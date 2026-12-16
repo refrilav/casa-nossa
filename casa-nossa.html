@@ -572,7 +572,7 @@ function fLanc(){
   const dflt=NAV.mes===ymOf(hoje())?hoje():NAV.mes+'-01';
   const lista=movs.map(m=>{
     let tag='';if(m.conta_fixa_id)tag='<span class="badge bgr">Fixa</span> ';else if(m.parcelamento_id){const p=D.pc.find(x=>x.id===m.parcelamento_id);tag=`<span class="badge bp">${m.parcela_num}/${p?p.n_parcelas:'?'}</span> `}
-    return `<div class="item"><div class="im"><div class="in">${esc(m.descricao)}</div><div class="is">${dBR(m.data)} · ${tag}${esc(m.categoria||'')}</div></div><div class="iv ${m.tipo==='entrada'?'g':'r'}">${m.tipo==='entrada'?'+':'−'} ${R(m.valor)}</div><button class="delbtn" onclick="excluirMov('${m.id}')"><i class="ti ti-trash"></i></button></div>`}).join('');
+    return `<div class="item"><div class="im"><div class="in">${esc(m.descricao)}</div><div class="is">${dBR(m.data)} · ${tag}${esc(m.categoria||'')}</div></div><div class="iv ${m.tipo==='entrada'?'g':'r'}">${m.tipo==='entrada'?'+':'−'} ${R(m.valor)}</div><button class="delbtn" title="Mover para ${NAV.esc==='casa'?'Refrilav':'Casa'}" onclick="mover('mov','${m.id}')"><i class="ti ti-arrows-exchange"></i></button><button class="delbtn" onclick="excluirMov('${m.id}')"><i class="ti ti-trash"></i></button></div>`}).join('');
   return `<div class="card"><div class="card-title"><i class="ti ti-plus"></i>${ref?'Novo gasto':'Nova movimentação'}</div>
     ${ref?'':`<div class="seg"><button class="${tipoLanc==='saida'?'on out':''}" onclick="tipoLanc='saida';render()">Saída</button><button class="${tipoLanc==='entrada'?'on in':''}" onclick="tipoLanc='entrada';render()">Entrada</button></div>`}
     <div class="field"><label>Descrição</label><input id="l-desc" placeholder="${ref?'Ex.: peças, combustível…':'Ex.: mercado, salário…'}"></div>
@@ -616,6 +616,7 @@ function editaCF(id){
     <div class="field"><label>Descrição</label><input id="e-desc" value="${esc(c.descricao)}"></div>
     <div class="r2"><div class="field"><label>Valor (R$)</label><input id="e-val" inputmode="decimal" value="${String(c.valor).replace('.',',')}"></div><div class="field"><label>Dia</label><input id="e-dia" type="number" min="1" max="31" value="${c.dia_vencimento}"></div></div>
     <div class="r2"><div class="field"><label>Categoria</label>${catSelect('e-cat',c.escopo,c.categoria,['fixa','variavel'])}</div><div class="field"><label>Começa em</label><input id="e-ini" type="month" value="${ymOf(c.inicio)}"></div></div>
+    <button class="link" style="margin:0 0 4px" onclick="mover('cf','${id}')"><i class="ti ti-arrows-exchange"></i> Mover esta conta para ${c.escopo==='casa'?'Refrilav':'Casa'}</button>
     <div class="modal-btns"><button class="danger" onclick="excluirCF('${id}')">Excluir</button><button onclick="fechaModal()">Cancelar</button><button class="ok" onclick="salvaCF('${id}')">Salvar</button></div>`);
 }
 async function salvaCF(id){
@@ -640,7 +641,8 @@ function listaParcelas(p){
     h+=`<div class="item" style="padding:8px 0;${cur?'font-weight:500':''}"><div class="im"><div class="in" style="font-weight:${cur?500:400}">${i}/${p.n_parcelas} · ${dBR(d)}/${d.slice(2,4)}${cur?' <span class="badge bp">este mês</span>':''}</div><div class="is">${stParcela(m,d)}</div></div><div class="iv">${R(m?m.valor:p.valor_parcela)}</div>${btParcela(p,i,m,d)}</div>`;
   }
   return `<div style="width:100%;margin-top:8px;padding:4px 12px;background:var(--surface2);border-radius:10px">${h}
-    <button class="link" style="color:var(--c5);font-size:13px;margin:8px 0 6px" onclick="excluirPC('${p.id}')"><i class="ti ti-trash"></i> Excluir parcelamento inteiro</button></div>`;
+    <div style="display:flex;gap:8px;margin:8px 0 6px"><button class="link" style="font-size:13px;margin:0" onclick="mover('pc','${p.id}')"><i class="ti ti-arrows-exchange"></i> Mover para ${p.escopo==='casa'?'Refrilav':'Casa'}</button>
+    <button class="link" style="color:var(--c5);font-size:13px;margin:0" onclick="excluirPC('${p.id}')"><i class="ti ti-trash"></i> Excluir parcelamento</button></div></div>`;
 }
 function fParc(){
   const e=NAV.esc,ym=NAV.mes,lst=D.pc.filter(p=>p.escopo===e);
@@ -689,6 +691,32 @@ function fHist(){
   return `<div style="height:12px"></div><div class="card"><div class="card-title"><i class="ti ti-history"></i>Últimos 12 meses</div>
     ${ref?'<div class="hist-row ref h"><div>Mês</div><div>Pago</div><div>Ficou em aberto</div></div>':'<div class="hist-row h"><div>Mês</div><div>Entradas</div><div>Saídas</div><div>Saldo</div></div>'}${rows}
     <div class="is" style="margin-top:8px">Toque num mês para ver o detalhe.</div></div>`+catBars(ano).replace('Gastos por categoria','Gastos por categoria em '+y);
+}
+
+/* ============ MOVER ENTRE CASA E REFRILAV ============ */
+function mover(k,id){
+  const tab={mov:'movimentacoes',cf:'contas_fixas',pc:'parcelamentos'}[k],arr={mov:D.mov,cf:D.cf,pc:D.pc}[k];
+  const it=arr.find(x=>x.id===id),dest=it.escopo==='casa'?'refrilav':'casa',nomeD=dest==='casa'?'Casa':'Refrilav';
+  const ligados=k==='cf'?D.mov.filter(m=>m.conta_fixa_id===id):k==='pc'?D.mov.filter(m=>m.parcelamento_id===id):[];
+  const tipos=k==='mov'&&it.tipo==='entrada'?['entrada']:k==='cf'?['fixa','variavel']:['variavel','fixa'];
+  const sel=cats(dest).includes(it.categoria)?it.categoria:null;
+  abreModal(`<div class="modal-title">Mover para ${nomeD}</div>
+    <div class="modal-msg">"${esc(it.descricao)}" · ${R(it.valor||it.valor_parcela)}${ligados.length?`<br>Os ${ligados.length} pagamento(s) já feitos vão junto.`:''}</div>
+    <div class="field"><label>Categoria na ${nomeD}</label>${catSelect('mv-cat',dest,sel,tipos)}</div>
+    <div class="modal-btns"><button onclick="fechaModal()">Cancelar</button><button class="ok" id="mv-ok">Mover</button></div>`);
+  $('mv-ok').onclick=async()=>{
+    const cat=$('mv-cat').value;if(!cat||cat==='__nova')return toast('Escolha a categoria');
+    $('mv-ok').disabled=true;
+    try{
+      await upd(tab,id,{escopo:dest,categoria:cat});Object.assign(it,{escopo:dest,categoria:cat});
+      if(ligados.length){
+        const col=k==='cf'?'conta_fixa_id':'parcelamento_id';
+        await q(sb.from('movimentacoes').update({escopo:dest,categoria:cat}).eq(col,id));
+        ligados.forEach(m=>Object.assign(m,{escopo:dest,categoria:cat}));
+      }
+      fechaModal();toast('Movido para '+nomeD);render();
+    }catch(err){$('mv-ok').disabled=false}
+  };
 }
 
 /* ============ PAGAMENTO ============ */
